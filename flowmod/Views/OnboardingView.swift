@@ -4,8 +4,6 @@ import Observation
 import ServiceManagement
 
 /// Tracks whether the current onboarding experience has been completed.
-/// Existing users with Accessibility already granted are migrated so an app
-/// update doesn't unexpectedly show first-run setup again.
 @MainActor
 @Observable
 final class OnboardingManager {
@@ -19,8 +17,6 @@ final class OnboardingManager {
     private init() {
         let defaults = UserDefaults.standard
         isCompleted = defaults.integer(forKey: Self.completedVersionKey) >= Self.currentVersion
-
-        markCompleteIfAccessibilityGranted()
     }
 
     func complete() {
@@ -31,8 +27,8 @@ final class OnboardingManager {
         isCompleted = true
     }
 
-    func markCompleteIfAccessibilityGranted() {
-        guard !isCompleted, PermissionManager.isProcessTrusted() else { return }
+    func completeIfNeeded() {
+        guard !isCompleted else { return }
         complete()
     }
 }
@@ -146,14 +142,19 @@ struct OnboardingView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 540, height: 430)
+        .frame(width: 560, height: 500)
         .background(.regularMaterial)
         .onAppear {
             permissionManager.checkPermission()
         }
         .onChange(of: permissionManager.hasAccessibilityPermission) { _, granted in
-            guard granted else { return }
-            startFlowMod()
+            guard granted else {
+                if step == .verification {
+                    permissionRequested = false
+                    step = .permission
+                }
+                return
+            }
             step = .verification
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
@@ -268,91 +269,105 @@ struct OnboardingView: View {
     }
 
     private var permissionStep: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Spacer()
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Enable mouse controls", systemImage: "lock.shield.fill")
+                .font(.title2.bold())
 
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text("Allow Input Access")
-                } icon: {
-                    Image(systemName: "lock.shield.fill")
-                        .foregroundStyle(Color.accentColor)
-                }
-                .font(.title.bold())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("FlowMod needs permission to customize scrolling, buttons and gestures across your apps.")
 
-                Text("Enable FlowMod in \(PermissionManager.permissionSettingsPath) so it can customize external-mouse scrolling, buttons, and gestures.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                permissionDetail(
-                    icon: "computermouse",
-                    text: "FlowMod intercepts mouse events so it can improve them in real time."
-                )
-                permissionDetail(
-                    icon: "keyboard",
-                    text: "It doesn't intercept what you type."
-                )
-                permissionDetail(
-                    icon: "eye.slash",
-                    text: "Your settings and mouse activity stay on your Mac."
-                )
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-            if permissionRequested {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(
-                        "Turn on FlowMod in \(PermissionManager.permissionSettingsPath). If it is already on, relaunch FlowMod.",
-                        systemImage: "arrow.triangle.2.circlepath"
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                    Button("Relaunch FlowMod") {
-                        permissionManager.relaunchApp()
+                    if #available(macOS 27.3, *) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            setupStep(1, "Open **System Settings**.")
+                            setupStep(2, "Click **+**, then select **FlowMod** under **Recently Requested**.")
+                            setupStep(3, "Choose **Override System Protections** and follow the prompts.")
+                        }
+                        if permissionRequested {
+                            Text("FlowMod missing? Click **+** → **Choose App…** → **Applications** → **FlowMod** → **Add**.")
+                                .font(.callout)
+                        }
+                    } else {
+                        Text("Turn on FlowMod in \(PermissionManager.permissionSettingsPath).")
+                        if permissionRequested {
+                            Text("If no prompt appears, open System Settings.")
+                                .font(.callout)
+                        }
                     }
-                    .controlSize(.small)
-                }
-            }
 
-            Spacer()
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("FlowMod doesn’t read your photos or messages, or monitor what you type.", systemImage: "shield.checkered")
+                            .foregroundStyle(.secondary)
+                        DisclosureGroup("Learn more about privacy") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if #available(macOS 27.3, *) {
+                                    Text("macOS warns about hidden photos and messages because this permission gives apps broad control of your Mac.")
+                                }
+                                Text("FlowMod uses this access to change mouse actions and send the shortcuts you assign. Your settings and mouse activity stay on your Mac.")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 4)
+                        }
+                    }
+                    .font(.callout)
+
+                    if permissionRequested {
+                        DisclosureGroup("Already allowed access?") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Check \(PermissionManager.permissionSettingsPath). If FlowMod is enabled, retry or relaunch.")
+                                HStack {
+                                    Button("Retry") { retrySetup() }
+                                    Button("Relaunch FlowMod") { permissionManager.relaunchApp() }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 4)
+                        }
+                        .font(.callout)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 4)
+            }
 
             HStack {
                 Button("Not Now") { onClose() }
                     .keyboardShortcut(.cancelAction)
-
                 Spacer()
-
-                Button("Open System Settings") {
-                    permissionManager.openAccessibilitySettings()
+                if #available(macOS 27.3, *) {
+                    Button("Open System Settings") {
+                        permissionManager.openAccessibilitySettings(requestIfNeeded: !permissionRequested)
+                        permissionRequested = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Open System Settings") {
+                        permissionRequested = true
+                        permissionManager.openAccessibilitySettings()
+                    }
+                    Button("Grant Access") {
+                        permissionRequested = true
+                        permissionManager.requestPermission()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
                 }
-
-                Button("Grant Access") {
-                    permissionRequested = true
-                    permissionManager.requestPermission()
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(32)
     }
 
-    private func permissionDetail(icon: String, text: String) -> some View {
-        Label {
-            Text(text)
-                .font(.callout)
-        } icon: {
-            Image(systemName: icon)
+    private func setupStep(_ number: Int, _ instruction: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(number).")
+                .fontWeight(.semibold)
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 22)
+                .monospacedDigit()
+            Text(instruction)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var verificationStep: some View {
@@ -371,8 +386,8 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 verificationRow(
                     title: "Input access",
-                    detail: (permissionManager.hasAccessibilityPermission || inputInterceptor.isRunning) ? "Granted" : "Required",
-                    success: permissionManager.hasAccessibilityPermission || inputInterceptor.isRunning
+                    detail: permissionManager.hasAccessibilityPermission ? "Granted" : "Required",
+                    success: permissionManager.hasAccessibilityPermission
                 )
                 Divider().padding(.leading, 44)
                 verificationRow(
@@ -398,8 +413,8 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             } else if !inputInterceptor.isRunning {
                 HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Starting FlowMod…")
+                    if !permissionManager.manuallyDisabled { ProgressView().controlSize(.small) }
+                    Text(permissionManager.manuallyDisabled ? "FlowMod is disabled." : "Starting FlowMod…")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -470,29 +485,17 @@ struct OnboardingView: View {
 
     private func continueFromWelcome() {
         permissionManager.checkPermission()
-        startFlowMod()
-        if permissionManager.hasAccessibilityPermission || inputInterceptor.isRunning {
-            step = .verification
-        } else {
-            step = .permission
-        }
-    }
-
-    private func startFlowMod() {
-        inputInterceptor.start(settings: Settings.shared, deviceManager: deviceManager)
+        step = permissionManager.hasAccessibilityPermission ? .verification : .permission
     }
 
     private func retrySetup() {
-        permissionManager.checkPermission()
-        startFlowMod()
-        if !(permissionManager.hasAccessibilityPermission || inputInterceptor.isRunning) {
-            step = .permission
-        }
+        permissionManager.enable()
+        step = permissionManager.hasAccessibilityPermission ? .verification : .permission
     }
 
     private func finish() {
         guard isReady else { return }
-        OnboardingManager.shared.complete()
+        OnboardingManager.shared.completeIfNeeded()
         onClose()
     }
 }

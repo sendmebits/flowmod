@@ -619,6 +619,20 @@ class InputInterceptor {
         print("Input interceptor started")
     }
     
+    /// Permission and tap health can change independently. Allow the tap
+    /// thread a short retry window before showing a manual recovery action.
+    @MainActor
+    func checkSessionTapHealth() {
+        let failed = interactionLock.withLock {
+            guard isRunning, let tap = eventTap else { return false }
+            return !CFMachPortIsValid(tap) ||
+                (!CGEvent.tapIsEnabled(tap: tap) && sessionTapRecoveryTimer == nil)
+        }
+        guard failed else { return }
+        stop()
+        startupError = "Mouse interception stopped. Check system-wide access, then retry or relaunch FlowMod."
+    }
+
     @MainActor
     func stop() {
         var wasRunning = false
@@ -1959,6 +1973,7 @@ class InputInterceptor {
     private func scheduleSessionTapRecovery(_ tap: CFMachPort) {
         guard sessionTapRecoveryTimer == nil, CFMachPortIsValid(tap) else { return }
         let logger = LogManager.shared
+        let deadline = ProcessInfo.processInfo.systemUptime + 3
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             self.interactionLock.lock()
@@ -1974,6 +1989,9 @@ class InputInterceptor {
                 timer.invalidate()
                 self.sessionTapRecoveryTimer = nil
                 logger.log("Session tap recovered on retry", category: "Input")
+            } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                timer.invalidate()
+                self.sessionTapRecoveryTimer = nil
             }
         }
         timer.tolerance = 0.1

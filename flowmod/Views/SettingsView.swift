@@ -37,7 +37,7 @@ struct StatusBanner<Actions: View>: View {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -361,11 +361,11 @@ struct SettingsView: View {
         StatusBanner(
             icon: "exclamationmark.triangle.fill",
             tint: .yellow,
-            title: "Mouse access isn't active",
-            message: "Turn on FlowMod in \(PermissionManager.permissionSettingsPath). If it's already on, relaunch."
+            title: "Mouse customizations paused",
+            message: "Check \(PermissionManager.permissionSettingsPath)."
         ) {
-            Button("Relaunch") {
-                permissionManager.relaunchApp()
+            Button("Retry") {
+                permissionManager.checkPermission(retry: true)
             }
 
             Button("Grant Access") {
@@ -387,7 +387,7 @@ struct SettingsView: View {
             }
 
             Button("Try Again") {
-                inputInterceptor.start(settings: settings, deviceManager: deviceManager)
+                permissionManager.enable()
             }
             .buttonStyle(.borderedProminent)
         }
@@ -401,7 +401,7 @@ struct SettingsView: View {
             message: "Your mouse is using standard macOS behavior. Changes here apply when FlowMod is on."
         ) {
             Button("Turn On") {
-                inputInterceptor.start(settings: settings, deviceManager: deviceManager)
+                permissionManager.enable()
             }
             .buttonStyle(.borderedProminent)
         }

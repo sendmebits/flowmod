@@ -1,44 +1,34 @@
 import Foundation
-import ApplicationServices
 import AppKit
 import Observation
 
-/// Manages accessibility permission checking and prompting.
-///
-/// On macOS 27 this permission lives in System Settings → Privacy & Security →
-/// Device Control and Data Access (the former Accessibility pane).
+/// Coordinates the user's enable preference, system permission and live tap.
 @MainActor
 @Observable
 class PermissionManager {
     static let shared = PermissionManager()
 
     private(set) var hasAccessibilityPermission = false
-    @ObservationIgnored var onPermissionGranted: (@MainActor () -> Void)?
-    @ObservationIgnored var onPermissionRevoked: (@MainActor () -> Void)?
+    private static let disabledKey = "mouseRemappingDisabled"
+    private(set) var manuallyDisabled = UserDefaults.standard.bool(forKey: disabledKey) {
+        didSet { UserDefaults.standard.set(manuallyDisabled, forKey: Self.disabledKey) }
+    }
+    private var started = false
 
     private var checkTimer: Timer?
     private var currentPollInterval: TimeInterval = 5.0
     private var hasCompletedInitialCheck = false
     private let minPollInterval: TimeInterval = 1.0
-    private let maxPollInterval: TimeInterval = 30.0
+    private let maxPollInterval: TimeInterval = 5.0
     @ObservationIgnored private var becomeActiveObserver: NSObjectProtocol?
 
     /// System Settings pane that hosts this permission.
     static var permissionPaneName: String {
-        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 {
-            return "Device Control and Data Access"
-        }
-        return "Accessibility"
+        MouseAccess.paneName(for: ProcessInfo.processInfo.operatingSystemVersion)
     }
 
     static var permissionSettingsPath: String {
         "System Settings > Privacy & Security > \(permissionPaneName)"
-    }
-
-    /// Fresh TCC read. `AXIsProcessTrusted()` can cache false for the process
-    /// lifetime after the user turns the System Settings toggle on.
-    static func isProcessTrusted() -> Bool {
-        AXIsProcessTrustedWithOptions(nil)
     }
 
     private init() {
@@ -54,21 +44,45 @@ class PermissionManager {
         checkPermission()
     }
 
-    /// Check current accessibility permission status
-    func checkPermission() {
+    func begin() {
+        started = true
+        checkPermission(retry: true)
+    }
+
+    func disable() {
+        manuallyDisabled = true
+        InputInterceptor.shared.stop()
+    }
+
+    func enable() {
+        manuallyDisabled = false
+        checkPermission(retry: true)
+    }
+
+    func checkPermission(retry: Bool = false) {
         let hadPermission = hasAccessibilityPermission
-        hasAccessibilityPermission = Self.isProcessTrusted()
+        hasAccessibilityPermission = MouseAccess.isTrusted()
+
+        let interceptor = InputInterceptor.shared
+        if started && !InstallLocation.needsRelocation {
+            switch MouseAccess.action(granted: hasAccessibilityPermission, running: interceptor.isRunning,
+                                      disabled: manuallyDisabled, shouldStart: retry || !hadPermission) {
+            case .start:
+                interceptor.start(settings: Settings.shared, deviceManager: DeviceManager.shared)
+                if interceptor.isRunning { OnboardingManager.shared.completeIfNeeded() }
+            case .stop:
+                interceptor.stop()
+            case .none:
+                interceptor.checkSessionTapHealth()
+            }
+        }
 
         // Poll rapidly while waiting for a grant and infrequently once trusted.
         if hasAccessibilityPermission {
             currentPollInterval = maxPollInterval
-            if !hadPermission {
-                onPermissionGranted?()
-            }
         } else {
             if hadPermission {
                 currentPollInterval = minPollInterval
-                onPermissionRevoked?()
             } else if hasCompletedInitialCheck {
                 currentPollInterval = min(currentPollInterval * 1.8, maxPollInterval)
             }
@@ -77,7 +91,7 @@ class PermissionManager {
         hasCompletedInitialCheck = true
 
         // AXIsProcessTrusted has no dependable revocation callback. Continue at
-        // a low frequency after grant so removing access is reflected within 30s.
+        // a low frequency after grant so removing access is reflected promptly.
         schedulePermissionCheck()
     }
 
@@ -88,27 +102,39 @@ class PermissionManager {
             return
         }
 
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+        _ = MouseAccess.isTrusted(prompt: true)
 
         // Start monitoring for permission grant
         startPermissionMonitoring()
     }
 
     /// Open System Settings to the permission pane
-    func openAccessibilitySettings() {
+    func openAccessibilitySettings(requestIfNeeded: Bool = false) {
         guard !InstallLocation.needsRelocation else {
             InstallLocationWindowController.shared.show()
             return
         }
 
         checkPermission()
-        if !hasAccessibilityPermission { startPermissionMonitoring() }
+        if requestIfNeeded {
+            guard !hasAccessibilityPermission else { return }
+            // The request can populate Recently Requested without showing an alert.
+            // The result is asynchronous, so continue to Settings immediately.
+            requestPermission()
+        } else if !hasAccessibilityPermission {
+            startPermissionMonitoring()
+        }
 
-        let candidates = [
-            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        ]
+        // On 27.3 Privacy_Accessibility still identifies the override pane.
+        // Privacy_AccessibilityApps is the separate assistive technology pane.
+        let privacy = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+        let legacy = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        let candidates: [String]
+        if #available(macOS 27.3, *) {
+            candidates = [legacy, privacy + "?Privacy_Accessibility", privacy]
+        } else {
+            candidates = [privacy + "?Privacy_Accessibility", legacy, privacy]
+        }
         for urlString in candidates {
             if let url = URL(string: urlString), NSWorkspace.shared.open(url) {
                 return

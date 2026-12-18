@@ -37,9 +37,6 @@ struct FlowModApp: App {
                 permissionManager.checkPermission()
             }
         } label: {
-            // The icon tracks the live event tap, not the TCC cache. On macOS 27
-            // Accessibility can show as enabled in Device Control while
-            // AXIsProcessTrusted still reports false in this process.
             let isActive = inputInterceptor.isRunning
             let hasInstallableUpdate = updateManager.updateAvailable && updateManager.downloadURL != nil
             Image(nsImage: Self.menuBarImage(active: isActive, updateAvailable: hasInstallableUpdate))
@@ -77,29 +74,9 @@ struct FlowModApp: App {
             return
         }
 
-        Task { @MainActor in
-            PermissionManager.shared.onPermissionGranted = {
-                Self.startInputInterceptorIfNeeded()
-                OnboardingManager.shared.markCompleteIfAccessibilityGranted()
-                // A process that launched untrusted often cannot create a
-                // CGEvent tap until it is relaunched, even after TCC flips on.
-                if !InputInterceptor.shared.isRunning {
-                    PermissionManager.shared.relaunchApp()
-                }
-            }
-            PermissionManager.shared.onPermissionRevoked = {
-                InputInterceptor.shared.stop()
-            }
-        }
-        
-        // Always attempt to start the tap. TCC UI can show FlowMod as enabled
-        // while AXIsProcessTrusted still returns false; tapCreate is the real test.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             Task { @MainActor in
-                Self.startInputInterceptorIfNeeded()
-
-                OnboardingManager.shared.markCompleteIfAccessibilityGranted()
-
+                PermissionManager.shared.begin()
                 if !OnboardingManager.shared.isCompleted {
                     OnboardingWindowController.shared.show()
                 }
@@ -108,14 +85,6 @@ struct FlowModApp: App {
                 await UpdateManager.shared.checkIfNeeded()
             }
         }
-    }
-
-    @MainActor
-    private static func startInputInterceptorIfNeeded() {
-        InputInterceptor.shared.start(
-            settings: Settings.shared,
-            deviceManager: DeviceManager.shared
-        )
     }
 
     @MainActor
@@ -287,7 +256,7 @@ struct MenuBarContent: View {
 
             if inputInterceptor.isRunning {
                 Button("Disable FlowMod") {
-                    inputInterceptor.stop()
+                    permissionManager.disable()
                 }
             } else if !permissionManager.hasAccessibilityPermission {
                 Button("Grant Access…") {
@@ -295,7 +264,7 @@ struct MenuBarContent: View {
                 }
             } else {
                 Button(inputInterceptor.startupError == nil ? "Enable FlowMod" : "Try Starting FlowMod Again") {
-                    startInterceptor()
+                    permissionManager.enable()
                 }
 
                 if inputInterceptor.startupError != nil {
@@ -318,20 +287,5 @@ struct MenuBarContent: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
-    }
-
-    private func startInterceptor() {
-        if InstallLocation.needsRelocation {
-            InstallLocationWindowController.shared.show()
-            return
-        }
-
-        Task { @MainActor in
-            permissionManager.checkPermission()
-            inputInterceptor.start(settings: settings, deviceManager: deviceManager)
-            if !inputInterceptor.isRunning, !permissionManager.hasAccessibilityPermission {
-                permissionManager.requestPermission()
-            }
-        }
     }
 }

@@ -120,10 +120,14 @@ FlowMod requires **macOS 14 Sonoma or later**.
 
 1. Download [`FlowMod.dmg`](https://github.com/sendmebits/flowmod/releases/latest/download/FlowMod.dmg) from the latest release.
 2. Open the disk image and drag **FlowMod** onto the Applications folder.
-3. Open FlowMod. The setup assistant walks you through granting access under **System Settings → Privacy & Security → Accessibility**.
+3. Open FlowMod. In **System Settings → Privacy & Security**, open **System & App Protection Override** on macOS 27.3 or later, **Device Control and Data Access** on 27.0–27.2, or **Accessibility** on earlier versions.
 4. If the permission isn't recognized right away, use the **Relaunch** button or quit and reopen FlowMod.
 
-If you open FlowMod from the disk image or Downloads instead, it offers to move itself into Applications first. Accessibility access is tied to the app's location, so this keeps the permission working.
+On macOS 27.3 or later, click **Open System Settings** in FlowMod, then click **+** and select **FlowMod** under **Recently Requested**. If it’s missing, use **Choose App…** to add FlowMod from Applications. Choose **Override System Protections** to enable system-wide mouse customization. [Apple’s warning](https://support.apple.com/en-us/149699) describes the broad control this grants, including potential access to hidden photos and messages. FlowMod uses it to remap mouse input and send assigned shortcuts. It doesn’t read your photos or messages or request Full Disk Access.
+
+Choosing individual apps or removing access pauses remapping. Your profiles remain available. Restoring access resumes remapping unless you disabled FlowMod. If it stays paused, retry or relaunch from the menu bar.
+
+If you open FlowMod from the disk image or Downloads instead, it offers to move itself into Applications first. Permission is tied to the app's location, so this keeps the permission working.
 
 ## License
 
