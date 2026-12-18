@@ -127,20 +127,23 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            stepIndicator
-                .padding(.top, 24)
-
-            Group {
-                switch step {
-                case .welcome:
-                    welcomeStep
-                case .permission:
-                    permissionStep
-                case .verification:
-                    verificationStep
+            if step == .welcome {
+                WelcomeScreen(stepLabel: stepAccessibilityLabel, mouseNames: externalMouseDisplayNames) {
+                    onboardingButtons(primaryTitle: "Continue", primaryAction: continueFromWelcome)
                 }
+            } else {
+                stepIndicator
+                    .padding(.top, 24)
+
+                Group {
+                    if step == .permission {
+                        permissionStep
+                    } else {
+                        verificationStep
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 560, height: 500)
         .background(.regularMaterial)
@@ -196,76 +199,6 @@ struct OnboardingView: View {
                     .foregroundStyle(.white)
             }
         }
-    }
-
-    private var welcomeStep: some View {
-        VStack(spacing: 22) {
-            Spacer()
-
-            Image(systemName: "computermouse.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
-
-            VStack(spacing: 8) {
-                Text("Welcome to FlowMod")
-                    .font(.largeTitle.bold())
-                Text("Make your external mouse feel at home on your Mac.")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 28) {
-                welcomeFeature(icon: "water.waves", title: "Smooth scrolling")
-                welcomeFeature(icon: "button.programmable", title: "Button actions")
-                welcomeFeature(icon: "hand.draw", title: "Mouse gestures")
-            }
-
-            if !externalMouseDisplayNames.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(
-                        externalMouseDisplayNames.count == 1
-                            ? "Detected: \(externalMouseDisplayNames[0])"
-                            : "Detected: \(externalMouseDisplayNames.count) mice",
-                        systemImage: "checkmark.circle.fill"
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.green)
-
-                    if externalMouseDisplayNames.count > 1 {
-                        VStack(alignment: .leading, spacing: 3) {
-                            ForEach(Array(externalMouseDisplayNames.enumerated()), id: \.offset) { _, mouseName in
-                                Text(mouseName)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.leading, 24)
-                    }
-                }
-            } else {
-                Label("No external mouse detected yet — you can connect one later", systemImage: "computermouse")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            onboardingButtons(primaryTitle: "Continue", primaryAction: continueFromWelcome)
-        }
-        .padding(28)
-    }
-
-    private func welcomeFeature(icon: String, title: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundStyle(Color.accentColor)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(width: 110)
     }
 
     private var permissionStep: some View {
@@ -502,4 +435,118 @@ struct OnboardingView: View {
 
 #Preview {
     OnboardingView(onClose: {})
+}
+
+private struct WelcomeScreen<Actions: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let stepLabel: String
+    let mouseNames: [String]
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                ForEach(0..<3) { index in
+                    if index > 0 {
+                        Capsule().fill(.secondary.opacity(0.3)).frame(width: 14, height: 1)
+                    }
+                    Circle()
+                        .fill(index == 0 ? Color.accentColor : Color.secondary.opacity(0.5))
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stepLabel)
+            .padding(.top, 26)
+
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .circular))
+                .accessibilityHidden(true)
+                .padding(.top, 49)
+
+            Text("Welcome to FlowMod")
+                .font(.system(size: 30, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 20)
+            Text("Make your mouse feel at home on your Mac.")
+                .font(.system(size: 16))
+                .foregroundStyle(.primary.opacity(0.82))
+                .padding(.top, 8)
+
+            HStack(spacing: 0) {
+                feature("Smooth scrolling", icon: "water.waves")
+                Divider().frame(height: 43)
+                feature("Custom buttons", icon: "button.programmable")
+                Divider().frame(height: 43)
+                feature("Mouse gestures", icon: "hand.draw")
+            }
+            .frame(width: 456, height: 91)
+            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.top, 38)
+
+            deviceStatus
+                .font(.body)
+                .foregroundStyle(.primary.opacity(0.72))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 52)
+                .padding(.vertical, 8)
+                .frame(maxHeight: .infinity)
+
+            Divider()
+            actions()
+                .padding(.horizontal, 24)
+                .frame(height: 68)
+        }
+        .background(alignment: .top) {
+            LinearGradient(
+                colors: [Color(red: 0.23, green: 0.39, blue: 0.62)
+                    .opacity(colorScheme == .dark ? 0.52 : 0.18), .clear],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 302)
+        }
+    }
+
+    private func feature(_ title: LocalizedStringKey, icon: String) -> some View {
+        VStack(spacing: 9) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(height: 26)
+                .accessibilityHidden(true)
+            Text(title).font(.body.weight(.medium))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var deviceStatus: some View {
+        if let first = mouseNames.first {
+            VStack(spacing: 4) {
+                Label {
+                    if mouseNames.count == 1 {
+                        Text("\(first) detected")
+                    } else {
+                        Text("\(mouseNames.count) mice detected")
+                    }
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .accessibilityHidden(true)
+                }
+                if mouseNames.count > 1 {
+                    ScrollView {
+                        Text(mouseNames.joined(separator: "  ·  "))
+                            .font(.callout)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+            }
+        } else {
+            Text("No mouse detected. You can connect one later.")
+        }
+    }
 }
