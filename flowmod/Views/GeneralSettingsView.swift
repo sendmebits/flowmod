@@ -237,7 +237,7 @@ struct GeneralSettingsView: View {
     private var advancedSection: some View {
         Section {
             HStack {
-                Link("GitHub", destination: Self.repositoryURL)
+                Link("FlowMod GitHub", destination: Self.repositoryURL)
                 Spacer()
                 Button("Advanced…") {
                     showAdvanced = true

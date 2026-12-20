@@ -36,7 +36,7 @@ out="$PWD/build"
 app="$out/$configuration/flowmod.app"
 team=8383UU5VZ7
 args=(-project flowmod.xcodeproj -scheme flowmod -configuration "$configuration"
-      -destination 'generic/platform=macOS' -derivedDataPath "$out/DerivedData"
+      -destination 'platform=macOS,arch=arm64' -derivedDataPath "$out/DerivedData"
       ARCHS=arm64 "CONFIGURATION_BUILD_DIR=$out/$configuration")
 
 if [[ $configuration == Debug ]]; then
