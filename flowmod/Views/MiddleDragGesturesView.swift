@@ -25,17 +25,27 @@ struct MiddleDragGesturesView: View {
             }
 
             Section {
-                Picker("Middle-button drag", selection: $profile.continuousGestures.animation(
-                    reduceMotion ? nil : .easeInOut(duration: 0.18)
-                )) {
-                    modeLabel("Trackpad gestures", "Gestures follow your movement like a trackpad swipe.")
-                        .tag(true)
-                    modeLabel("Custom actions", "Trigger an assigned action once per drag.")
-                        .tag(false)
+                VStack(spacing: 6) {
+                    Picker("Middle-button drag", selection: $profile.continuousGestures.animation(
+                        reduceMotion ? nil : .easeInOut(duration: 0.18)
+                    )) {
+                        Text("Trackpad gestures").tag(true)
+                        Text("Custom actions").tag(false)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .disabled(profileControlsDisabled)
+
+                    Text(profile.continuousGestures
+                         ? "Gestures follow your movement like a trackpad swipe. Custom actions are inactive."
+                         : "Each drag triggers an assigned action. Trackpad gestures are inactive.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .labelsHidden()
-                .pickerStyle(.radioGroup)
-                .disabled(profileControlsDisabled)
+                .frame(maxWidth: .infinity)
 
                 if let mapping = middleButtonConflict {
                     Label("Gestures are paused. In Buttons, set \(mapping.displayName) to Middle Click to use gestures.",
@@ -94,15 +104,6 @@ struct MiddleDragGesturesView: View {
         }
     }
     
-    private func modeLabel(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(detail).font(.callout).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 3)
-        .accessibilityElement(children: .combine)
-    }
-
     private func actionPicker(for direction: DragDirection) -> some View {
         let binding = Binding<MouseAction>(
             get: { profile.middleDragMappings[direction] ?? .none },
