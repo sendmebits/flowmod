@@ -13,9 +13,9 @@ struct ScrollSettingsView: View {
 
             Group {
                 Section {
-                    Toggle("Reverse Scroll Direction", isOn: $profile.reverseScrollEnabled)
+                    Toggle("Reverse scroll direction", isOn: $profile.reverseScrollEnabled)
 
-                    Picker("Smooth Scrolling", selection: $profile.smoothScrolling) {
+                    Picker("Smooth scrolling", selection: $profile.smoothScrolling) {
                         ForEach(SmoothScrolling.allCases) { option in
                             Text(option.rawValue).tag(option)
                         }
@@ -23,8 +23,8 @@ struct ScrollSettingsView: View {
                     .pickerStyle(.menu)
 
                     Toggle(isOn: $profile.preciseScrolling) {
-                        Text("Precise Scrolling")
-                        Text("Slower scrolling for finer control")
+                        Text("Automatic precision")
+                        Text("Scroll less when turning the wheel slowly.")
                     }
                 } header: {
                     Text("Scrolling")
@@ -33,14 +33,12 @@ struct ScrollSettingsView: View {
                 }
 
                 Section {
-                    modifierToggle("Horizontal Scrolling", key: "⇧ Shift", isOn: $profile.shiftHorizontalScroll)
-                    modifierToggle("Precision Scrolling", key: "⌥ Option", isOn: $profile.optionPrecisionScroll)
-                    modifierToggle("Fast Scrolling", key: "⌃ Control", isOn: $profile.controlFastScroll)
+                    modifierToggle("Scroll horizontally", key: "⇧ Shift", isOn: $profile.shiftHorizontalScroll)
+                    modifierToggle("Scroll slower", key: "⌥ Option", isOn: $profile.optionPrecisionScroll)
+                    modifierToggle("Scroll faster", key: "⌃ Control", isOn: $profile.controlFastScroll)
                     modifierToggle("Zoom", key: "⌘ Command", isOn: $profile.commandZoomScroll)
                 } header: {
-                    Text("Modifier Keys")
-                } footer: {
-                    Text("Hold the key while scrolling.")
+                    Text("Scroll shortcuts")
                 }
             }
             .disabled(preview != nil)
@@ -50,8 +48,11 @@ struct ScrollSettingsView: View {
 
     private func modifierToggle(_ title: String, key: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            Text(title)
-            Text(key)
+            HStack {
+                Text(title)
+                Spacer()
+                Text(key).foregroundStyle(.secondary)
+            }
         }
         .accessibilityHint("Hold \(key.dropFirst(2)) while scrolling")
     }

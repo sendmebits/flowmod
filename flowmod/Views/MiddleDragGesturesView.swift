@@ -10,6 +10,12 @@ struct MiddleDragGesturesView: View {
     @State private var showingCustomShortcut: DragDirection?
 
     private var profileControlsDisabled: Bool { preview != nil }
+
+    private var middleButtonConflict: CustomMouseButtonMapping? {
+        profile.customMouseButtonMappings.first {
+            $0.buttonNumber == 2 && $0.action != .middleClick
+        }
+    }
     
     var body: some View {
         Form {
@@ -18,36 +24,43 @@ struct MiddleDragGesturesView: View {
             }
 
             Section {
-                Toggle("Continuous Gestures", isOn: $profile.continuousGestures)
-            } header: {
-                Text("Middle-Button Drag")
-            } footer: {
-                Text("Follows your drag like a trackpad swipe: up for Mission Control, down for App Exposé, left and right to switch Spaces.")
-            }
-            .disabled(profileControlsDisabled)
+                Picker("Middle-button drag", selection: $profile.continuousGestures) {
+                    modeLabel("Trackpad gestures", "Gestures follow your movement like a trackpad swipe.")
+                        .tag(true)
+                    modeLabel("Custom actions", "Trigger an assigned action once per drag.")
+                        .tag(false)
+                }
+                .labelsHidden()
+                .pickerStyle(.radioGroup)
+                .disabled(profileControlsDisabled)
 
-            Section {
-                ForEach(DragDirection.allCases) { direction in
-                    LabeledContent {
-                        actionPicker(for: direction)
-                    } label: {
-                        Label(direction.rawValue, systemImage: direction.icon)
+                if let mapping = middleButtonConflict {
+                    Label("Gestures are paused. In Buttons, set \(mapping.displayName) to Middle Click to use gestures.",
+                          systemImage: "info.circle")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if !profile.continuousGestures {
+                    ForEach(DragDirection.allCases) { direction in
+                        LabeledContent {
+                            actionPicker(for: direction)
+                        } label: {
+                            Label(direction.rawValue, systemImage: direction.icon)
+                        }
+                        .disabled(profileControlsDisabled)
                     }
                 }
             } header: {
-                Text("Drag Actions")
-            } footer: {
-                if profile.continuousGestures {
-                    Text("Not used while Continuous Gestures is on.")
-                }
+                Text("Middle-button drag")
             }
-            .disabled(profile.continuousGestures || profileControlsDisabled)
 
             Section {
                 LabeledContent {
                     HStack(spacing: 10) {
                         Slider(value: $settings.dragThreshold, in: 10...100, step: 5) {
-                            Text("Drag Distance")
+                            Text("Drag distance")
                         }
                         .labelsHidden()
                         .accessibilityValue("\(Int(settings.dragThreshold)) pixels")
@@ -60,7 +73,7 @@ struct MiddleDragGesturesView: View {
                     }
                     .frame(maxWidth: 260)
                 } label: {
-                    Text("Drag Distance")
+                    Text("Drag distance")
                 }
             } footer: {
                 Text("How far to drag before a gesture starts. Applies to all mice.")
@@ -77,6 +90,15 @@ struct MiddleDragGesturesView: View {
         }
     }
     
+    private func modeLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
+
     private func actionPicker(for direction: DragDirection) -> some View {
         let binding = Binding<MouseAction>(
             get: { profile.middleDragMappings[direction] ?? .none },

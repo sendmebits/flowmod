@@ -92,11 +92,6 @@ struct SettingsView: View {
 
     private static let windowSize = CGSize(width: 560, height: 580)
 
-    /// The mouse scope bar is only relevant on the per-mouse behavior tabs.
-    private var showsScopeBar: Bool {
-        settings.perMouseSettingsEnabled && selectedTab != .general && selectedTab != .keyboard
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             if InstallLocation.needsRelocation {
@@ -107,13 +102,6 @@ struct SettingsView: View {
                 interceptorWarning(startupError)
             } else if !inputInterceptor.isRunning {
                 disabledNotice
-            }
-
-            // Mouse scope bar — Finder-style filter under the toolbar,
-            // shown only on the tabs it applies to
-            if showsScopeBar {
-                profileScopeBar
-                    .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             TabView(selection: $selectedTab) {
@@ -156,7 +144,6 @@ struct SettingsView: View {
         }
         // Keep a stable System Settings-style window; each tab's form scrolls on overflow.
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
-        .animation(.default, value: showsScopeBar)
         .onChange(of: settings.perMouseSettingsEnabled) { _, enabled in
             if !enabled { selectedProfileKey = nil }
         }
@@ -326,13 +313,18 @@ struct SettingsView: View {
     private func behaviorTab<Content: View>(
         @ViewBuilder content: (ProfileSettings, CustomizeProfileBanner?) -> Content
     ) -> some View {
-        if let profile = selectedProfile {
-            content(profile, nil)
-        } else {
-            content(inheritedProfile, CustomizeProfileBanner(
-                deviceName: selectedDeviceName,
-                onCustomize: customizeSelectedMouse
-            ))
+        VStack(spacing: 0) {
+            if settings.perMouseSettingsEnabled {
+                profileScopeBar
+            }
+            if let profile = selectedProfile {
+                content(profile, nil)
+            } else {
+                content(inheritedProfile, CustomizeProfileBanner(
+                    deviceName: selectedDeviceName,
+                    onCustomize: customizeSelectedMouse
+                ))
+            }
         }
     }
 

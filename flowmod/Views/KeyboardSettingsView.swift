@@ -7,34 +7,19 @@ struct KeyboardSettingsView: View {
     var body: some View {
         Form {
             Section {
-                VStack(spacing: 14) {
-                    ModifierKeysDiagram()
-
-                    VStack(spacing: 4) {
-                        Text("Mac Layout for Windows Keyboards")
-                            .font(.headline)
-                        Text("Swaps Option and Command so Command sits next to the space bar, the same as on a Mac keyboard.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-
-            Section {
                 if keyboardManager.connectedKeyboards.isEmpty {
                     ContentUnavailableView(
-                        "No External Keyboard",
+                        "No compatible keyboard",
                         systemImage: "keyboard",
-                        description: Text("Connect a USB or Bluetooth keyboard to see it here.")
+                        description: Text("Connect a non-Apple USB or Bluetooth keyboard.")
                     )
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                 } else {
+                    ModifierKeysDiagram()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("When enabled, Win becomes Option and Alt becomes Command.")
                     ForEach(keyboardManager.connectedKeyboards) { keyboard in
                         Toggle(keyboardManager.displayName(for: keyboard), isOn: Binding(
                             get: { keyboardManager.isSwapped(keyboard) },
@@ -43,10 +28,10 @@ struct KeyboardSettingsView: View {
                     }
                 }
             } header: {
-                Text("External Keyboards")
+                Text("Swap Option and Command")
             } footer: {
                 if !keyboardManager.connectedKeyboards.isEmpty {
-                    Text("Turn on for keyboards labeled Ctrl, Win, and Alt. Saved in System Settings > Keyboard > Keyboard Shortcuts > Modifier Keys, so it keeps working when FlowMod is quit. Apple keyboards aren't listed.")
+                    Text("macOS keeps this setting when FlowMod quits.")
                 }
             }
         }
@@ -62,7 +47,7 @@ private struct ModifierKeysDiagram: View {
     private struct Key: Identifiable {
         let label: String
         var remap: String? = nil
-        var width: CGFloat = 56
+        var width: CGFloat = 68
         var id: String { label }
     }
 
@@ -70,7 +55,7 @@ private struct ModifierKeysDiagram: View {
         Key(label: "ctrl"),
         Key(label: "win", remap: "⌥ Option"),
         Key(label: "alt", remap: "⌘ Command"),
-        Key(label: "space", width: 160),
+        Key(label: "space", width: 104),
     ]
 
     var body: some View {
@@ -88,7 +73,6 @@ private struct ModifierKeysDiagram: View {
                 .frame(width: key.width)
             }
         }
-        .accessibilityHidden(true)
     }
 
     private func keycap(_ key: Key) -> some View {

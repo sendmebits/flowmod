@@ -21,7 +21,7 @@ struct MouseButtonsView: View {
             Section {
                 if profile.customMouseButtonMappings.isEmpty {
                     ContentUnavailableView {
-                        Label("No Button Mappings", systemImage: "computermouse")
+                        Label("No buttons assigned", systemImage: "computermouse")
                     } description: {
                         Text("Assign actions or shortcuts to your mouse's extra buttons.")
                     } actions: {
@@ -38,7 +38,7 @@ struct MouseButtonsView: View {
                     }
                 }
             } header: {
-                Text("Mouse Buttons")
+                Text("Mouse buttons")
             } footer: {
                 if !profile.customMouseButtonMappings.isEmpty {
                     HStack {
@@ -65,18 +65,12 @@ struct MouseButtonsView: View {
         }
         .sheet(isPresented: $showingButtonRecorder) {
             MouseButtonRecorderSheet(
-                title: "Record Mouse Button",
+                title: "Add Button",
                 existingButtonNumbers: profile.customMappedButtonNumbers
-            ) { result in
+            ) { mapping in
                 showingButtonRecorder = false
-                if case .success(let buttonNumber) = result {
-                    let newMapping = CustomMouseButtonMapping(
-                        buttonNumber: buttonNumber,
-                        // Middle button defaults to a working middle-click;
-                        // side buttons default to Back, a common remap.
-                        action: buttonNumber == 2 ? .middleClick : .back
-                    )
-                    profile.customMouseButtonMappings.append(newMapping)
+                if let mapping {
+                    profile.customMouseButtonMappings.append(mapping)
                 }
             }
         }
@@ -98,7 +92,7 @@ struct MouseButtonsView: View {
                 .accessibilityLabel("Remove \(mapping.displayName) mapping")
             }
         } label: {
-            Label(mapping.displayName, systemImage: mapping.icon)
+            Text(mapping.displayName)
         }
     }
     
@@ -120,7 +114,7 @@ struct MouseButtonsView: View {
                 Label("Custom Shortcut…", systemImage: "keyboard")
             }
         } label: {
-            Label(mapping.action.displayName, systemImage: mapping.action.icon)
+            Text(mapping.action.displayName)
                 .lineLimit(1)
         }
         .fixedSize()

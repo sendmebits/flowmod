@@ -216,10 +216,6 @@ struct MenuBarContent: View {
     var onboardingManager: OnboardingManager
     @Environment(\.openSettings) private var openSettings
 
-    private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-    }
-
     var body: some View {
         if updateManager.isDownloading {
             Text("Downloading Update… \(Int(updateManager.downloadProgress * 100))%")
@@ -229,11 +225,10 @@ struct MenuBarContent: View {
             } label: {
                 Label("Update Available — \(latest)", systemImage: "arrow.up.circle.fill")
             }
-        } else {
-            Text("FlowMod \(appVersion)")
         }
-
-        Divider()
+        if updateManager.isDownloading || (updateManager.updateAvailable && updateManager.downloadURL != nil) {
+            Divider()
+        }
 
         Button("Settings…") {
             openSettings()
@@ -246,13 +241,11 @@ struct MenuBarContent: View {
                 InstallLocationWindowController.shared.show()
             }
         } else {
-            if !onboardingManager.isCompleted {
+            if !onboardingManager.isCompleted && (permissionManager.hasAccessibilityPermission || inputInterceptor.isRunning) {
                 Button("Finish Setup…") {
                     OnboardingWindowController.shared.show()
                 }
             }
-
-            Divider()
 
             if inputInterceptor.isRunning {
                 Button("Disable FlowMod") {
@@ -274,7 +267,7 @@ struct MenuBarContent: View {
                 }
             }
 
-            if !inputInterceptor.isRunning {
+            if !inputInterceptor.isRunning && inputInterceptor.startupError != nil {
                 Button("Relaunch FlowMod") {
                     permissionManager.relaunchApp()
                 }

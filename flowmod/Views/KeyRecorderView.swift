@@ -260,14 +260,16 @@ struct KeyRecorderSheet: View {
 enum MouseButtonRecordResult: Equatable {
     case success(Int64)           // Successfully recorded button number
     case alreadyMapped(String)    // Button already has a mapping
-    case primaryButton            // Can't map primary buttons
 }
 
 /// A sheet for recording a mouse button press
 struct MouseButtonRecorderSheet: View {
     let title: String
     let existingButtonNumbers: Set<Int64>  // Button numbers that already have mappings
-    let onComplete: (MouseButtonRecordResult?) -> Void
+    let onComplete: (CustomMouseButtonMapping?) -> Void
+
+    @State private var action: MouseAction?
+    @State private var recordingShortcut = false
     
     @State private var recordResult: MouseButtonRecordResult?
     @State private var isRecording = true
@@ -275,19 +277,37 @@ struct MouseButtonRecorderSheet: View {
     @State private var globalMouseMonitor: Any?
     @State private var interceptorBypassActive = false
 
-    private var canAdd: Bool {
-        if case .success = recordResult { return true }
-        return false
-    }
-    
     var body: some View {
+        if recordingShortcut {
+            KeyRecorderSheet(title: "Record Shortcut") { combo in
+                if let combo { action = .customShortcut(combo) }
+                recordingShortcut = false
+            }
+        } else {
+            buttonRecorder
+        }
+    }
+
+    private var buttonRecorder: some View {
         RecorderSheetChrome(title: title) {
             if isRecording {
-                RecorderStatus(systemImage: "computermouse", pulses: true, title: "Click a mouse button…")
+                RecorderStatus(systemImage: "computermouse", pulses: true, title: "Press a middle or side button…")
             } else if let result = recordResult {
                 switch result {
                 case .success(let buttonNum):
-                    RecorderResult(value: "Mouse Button \(buttonNum + 1)", caption: "Button recorded")
+                    VStack(spacing: 12) {
+                        Text("Mouse Button \(buttonNum + 1)").font(.headline)
+                        Menu(action?.displayName ?? "Choose action…") {
+                            ForEach(MouseAction.allCases) { choice in
+                                Button(choice.displayName) { action = choice }
+                            }
+                            Divider()
+                            Button("Custom Shortcut…") { recordingShortcut = true }
+                        }
+                        .frame(width: 220)
+                        .accessibilityLabel("Action")
+                        .accessibilityValue(action?.displayName ?? "Choose action")
+                    }
                 case .alreadyMapped(let name):
                     RecorderStatus(
                         systemImage: "exclamationmark.triangle.fill",
@@ -295,18 +315,12 @@ struct MouseButtonRecorderSheet: View {
                         title: "Already Mapped",
                         detail: "\(name) is already configured."
                     )
-                case .primaryButton:
-                    RecorderStatus(
-                        systemImage: "xmark.circle.fill",
-                        tint: .red,
-                        title: "Can't Remap This Button",
-                        detail: "Left and right click can't be remapped."
-                    )
                 }
             }
         } buttons: {
             if !isRecording {
                 Button("Try Again") {
+                    action = nil
                     recordResult = nil
                     isRecording = true
                     startRecording()
@@ -321,14 +335,15 @@ struct MouseButtonRecorderSheet: View {
 
             Button("Add") {
                 cleanup()
-                onComplete(recordResult)
+                guard case .success(let number) = recordResult, let action else { return }
+                onComplete(CustomMouseButtonMapping(buttonNumber: number, action: action))
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(!canAdd)
+            .disabled(action == nil)
         }
         .onAppear {
-            startRecording()
+            if isRecording { startRecording() }
         }
         .onDisappear {
             cleanup()
@@ -343,9 +358,8 @@ struct MouseButtonRecorderSheet: View {
             interceptorBypassActive = true
         }
         
-        // Monitor for mouse button clicks (other mouse buttons)
-        // Local monitor for events in the app
-        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseDown, .leftMouseDown, .rightMouseDown]) { event in
+        // Leave primary clicks available for Cancel and other window controls.
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseDown]) { event in
             return handleMouseEvent(event)
         }
         
@@ -358,6 +372,7 @@ struct MouseButtonRecorderSheet: View {
     }
     
     private func handleMouseEvent(_ event: NSEvent) -> NSEvent? {
+        guard isRecording else { return event }
         let buttonNumber = Int64(event.buttonNumber)
         
         isRecording = false
@@ -365,13 +380,6 @@ struct MouseButtonRecorderSheet: View {
         // the matching physical mouse-up also passes through. Ending bypass on
         // mouse-down can produce an orphan/synthetic up, especially for middle click.
         stopEventMonitors()
-        
-        // Check if it's a primary button (left/right click)
-        if buttonNumber == 0 || buttonNumber == 1 {
-            recordResult = .primaryButton
-            AccessibilityNotification.Announcement("Primary mouse buttons cannot be remapped").post()
-            return nil
-        }
         
         // Check if it's already in custom mappings
         if existingButtonNumbers.contains(buttonNumber) {

@@ -21,13 +21,15 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                appHeader
                 connectedMiceRows
+                Toggle("Separate settings for each mouse", isOn: $settings.perMouseSettingsEnabled)
+            } header: {
+                Text("Mice")
             }
 
             Section {
                 Toggle(isOn: $launchAtLoginEnabled) {
-                    Text("Launch at Login")
+                    Text("Launch at login")
                     if let error = launchAtLoginError {
                         Text(error)
                             .foregroundStyle(.red)
@@ -37,14 +39,6 @@ struct GeneralSettingsView: View {
                     guard newValue != launchAtLoginServiceEnabled else { return }
                     setLaunchAtLogin(newValue)
                 }
-
-                Toggle("Separate Settings for Each Mouse", isOn: $settings.perMouseSettingsEnabled)
-            } header: {
-                Text("Behavior")
-            } footer: {
-                Text(settings.perMouseSettingsEnabled
-                     ? "Pick a mouse at the top of the Scroll, Buttons, and Gestures tabs."
-                     : "Give each mouse its own scroll, button, and gesture settings.")
             }
 
             updatesSection
@@ -114,33 +108,6 @@ struct GeneralSettingsView: View {
 
     private static let repositoryURL = URL(string: "https://github.com/sendmebits/flowmod")!
 
-    private var appHeader: some View {
-        VStack(spacing: 4) {
-            Button {
-                NSWorkspace.shared.open(Self.repositoryURL)
-            } label: {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 64, height: 64)
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .help("Open the FlowMod GitHub page")
-            .accessibilityLabel("FlowMod on GitHub")
-            .accessibilityHint("Opens the FlowMod GitHub page")
-
-            Text("FlowMod")
-                .font(.title2)
-                .fontWeight(.semibold)
-
-            Text(appVersionString)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-    }
-
     private var externalMice: [DeviceManager.HIDDevice] {
         var seen = Set<String>()
         return deviceManager.connectedDevices.filter {
@@ -208,7 +175,7 @@ struct GeneralSettingsView: View {
 
     private var updatesSection: some View {
         Section {
-            Toggle("Check for Updates Automatically", isOn: Binding(
+            Toggle("Check automatically", isOn: Binding(
                 get: { updateManager.autoCheckForUpdates },
                 set: { updateManager.autoCheckForUpdates = $0 }
             ))
@@ -227,7 +194,7 @@ struct GeneralSettingsView: View {
                     .disabled(updateManager.isChecking || updateManager.isDownloading)
                 }
             } label: {
-                Text("Check for Updates")
+                Text(appVersionString)
                 if let status = updateStatusText {
                     Text(status)
                 }
@@ -269,13 +236,12 @@ struct GeneralSettingsView: View {
 
     private var advancedSection: some View {
         Section {
-            LabeledContent {
+            HStack {
+                Link("GitHub", destination: Self.repositoryURL)
+                Spacer()
                 Button("Advanced…") {
                     showAdvanced = true
                 }
-            } label: {
-                Text("Troubleshooting")
-                Text("Debug logging, mouse detection, and setup assistant")
             }
         }
     }
