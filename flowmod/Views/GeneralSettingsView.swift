@@ -27,7 +27,7 @@ struct GeneralSettingsView: View {
                 Text("Mice")
             }
 
-            Section {
+            Section("Application") {
                 Toggle(isOn: $launchAtLoginEnabled) {
                     Text("Launch at login")
                     if let error = launchAtLoginError {
@@ -39,9 +39,9 @@ struct GeneralSettingsView: View {
                     guard newValue != launchAtLoginServiceEnabled else { return }
                     setLaunchAtLogin(newValue)
                 }
-            }
 
-            updatesSection
+                updateRows
+            }
 
             advancedSection
         }
@@ -146,8 +146,18 @@ struct GeneralSettingsView: View {
                     get: { settings.isMouseEnabled(forKey: entry.key) },
                     set: { settings.setMouseEnabled($0, forKey: entry.key) }
                 )) {
-                    Text(entry.name)
-                    Text(enabled ? "Customized by FlowMod" : "Not modified")
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name)
+                            Text(enabled ? "Active" : "Inactive")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "computermouse")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .accessibilityHint("Turn off to leave this mouse unmodified by FlowMod")
             }
@@ -173,9 +183,9 @@ struct GeneralSettingsView: View {
         return updateManager.upToDateMessage
     }
 
-    private var updatesSection: some View {
-        Section {
-            Toggle("Check automatically", isOn: Binding(
+    private var updateRows: some View {
+        Group {
+            Toggle("Automatically check for updates", isOn: Binding(
                 get: { updateManager.autoCheckForUpdates },
                 set: { updateManager.autoCheckForUpdates = $0 }
             ))
@@ -229,15 +239,21 @@ struct GeneralSettingsView: View {
                 }
                 .accessibilityValue("\(Int(updateManager.downloadProgress * 100)) percent")
             }
-        } header: {
-            Text("Updates")
         }
     }
 
     private var advancedSection: some View {
         Section {
             HStack {
-                Link("FlowMod GitHub", destination: Self.repositoryURL)
+                Link(destination: Self.repositoryURL) {
+                    HStack(spacing: 4) {
+                        Text("FlowMod GitHub")
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Spacer()
                 Button("Advanced…") {
                     showAdvanced = true

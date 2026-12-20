@@ -51,7 +51,7 @@ struct ScrollSettingsView: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text(key).foregroundStyle(.secondary)
+                ShortcutKeycap(value: key).foregroundStyle(.secondary)
             }
         }
         .accessibilityHint("Hold \(key.dropFirst(2)) while scrolling")

@@ -297,12 +297,18 @@ struct MouseButtonRecorderSheet: View {
                 case .success(let buttonNum):
                     VStack(spacing: 12) {
                         Text("Mouse Button \(buttonNum + 1)").font(.headline)
-                        Menu(action?.displayName ?? "Choose action…") {
+                        Menu {
                             ForEach(MouseAction.allCases) { choice in
                                 Button(choice.displayName) { action = choice }
                             }
                             Divider()
                             Button("Custom Shortcut…") { recordingShortcut = true }
+                        } label: {
+                            if let action {
+                                MouseActionLabel(action: action)
+                            } else {
+                                Text("Choose action…")
+                            }
                         }
                         .frame(width: 220)
                         .accessibilityLabel("Action")

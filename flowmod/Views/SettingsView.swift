@@ -73,6 +73,35 @@ struct CustomizeProfileBanner: View {
     }
 }
 
+struct ShortcutKeycap: View {
+    let value: String
+
+    var body: some View {
+        Text(value)
+            .font(.system(size: 11, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+            .overlay {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(Color.secondary.opacity(0.3))
+            }
+    }
+}
+
+struct MouseActionLabel: View {
+    let action: MouseAction
+
+    var body: some View {
+        if case .customShortcut(let combo) = action {
+            ShortcutKeycap(value: combo.displayName)
+        } else {
+            Text(action.displayName).lineLimit(1)
+        }
+    }
+}
+
 /// Main settings view with a clean tabbed interface
 struct SettingsView: View {
     @Bindable var settings: Settings
@@ -115,7 +144,7 @@ struct SettingsView: View {
                     ScrollSettingsView(profile: profile, preview: preview)
                 }
                 .tabItem {
-                    Label("Scroll", systemImage: "scroll")
+                    Label("Scroll", systemImage: "arrow.up.arrow.down")
                 }
                 .tag(Tab.scroll)
 

@@ -114,8 +114,7 @@ struct MouseButtonsView: View {
                 Label("Custom Shortcut…", systemImage: "keyboard")
             }
         } label: {
-            Text(mapping.action.displayName)
-                .lineLimit(1)
+            MouseActionLabel(action: mapping.action)
         }
         .fixedSize()
         .accessibilityLabel("Action for \(mapping.displayName)")

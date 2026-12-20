@@ -7,6 +7,7 @@ struct MiddleDragGesturesView: View {
     @Bindable var settings: Settings
     /// When set, profile controls are read-only; the shared drag distance stays editable.
     var preview: CustomizeProfileBanner? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingCustomShortcut: DragDirection?
 
     private var profileControlsDisabled: Bool { preview != nil }
@@ -24,7 +25,9 @@ struct MiddleDragGesturesView: View {
             }
 
             Section {
-                Picker("Middle-button drag", selection: $profile.continuousGestures) {
+                Picker("Middle-button drag", selection: $profile.continuousGestures.animation(
+                    reduceMotion ? nil : .easeInOut(duration: 0.18)
+                )) {
                     modeLabel("Trackpad gestures", "Gestures follow your movement like a trackpad swipe.")
                         .tag(true)
                     modeLabel("Custom actions", "Trigger an assigned action once per drag.")
@@ -50,6 +53,7 @@ struct MiddleDragGesturesView: View {
                             Label(direction.rawValue, systemImage: direction.icon)
                         }
                         .disabled(profileControlsDisabled)
+                        .transition(.opacity)
                     }
                 }
             } header: {
@@ -129,8 +133,12 @@ struct MiddleDragGesturesView: View {
                 Label("Custom Shortcut…", systemImage: "keyboard")
             }
         } label: {
-            Label(currentAction.displayName, systemImage: currentAction.icon)
-                .lineLimit(1)
+            if case .customShortcut = currentAction {
+                MouseActionLabel(action: currentAction)
+            } else {
+                Label(currentAction.displayName, systemImage: currentAction.icon)
+                    .lineLimit(1)
+            }
         }
         .fixedSize()
         .accessibilityLabel("Action for \(direction.rawValue)")
