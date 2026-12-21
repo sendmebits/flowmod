@@ -22,8 +22,6 @@ struct FlowModApp: App {
         // Menu bar item
         MenuBarExtra {
             MenuBarContent(
-                settings: settings,
-                deviceManager: deviceManager,
                 permissionManager: permissionManager,
                 inputInterceptor: inputInterceptor,
                 updateManager: updateManager,
@@ -208,8 +206,6 @@ struct FlowModApp: App {
 // MARK: - Menu Bar Content View
 
 struct MenuBarContent: View {
-    @Bindable var settings: Settings
-    var deviceManager: DeviceManager
     var permissionManager: PermissionManager
     var inputInterceptor: InputInterceptor
     var updateManager: UpdateManager

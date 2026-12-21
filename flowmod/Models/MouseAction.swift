@@ -133,10 +133,6 @@ struct CustomMouseButtonMapping: Codable, Identifiable, Equatable {
     var displayName: String {
         "Mouse Button \(buttonNumber + 1)"
     }
-    
-    var icon: String {
-        "circle.circle"
-    }
 }
 
 /// Directions for middle-drag gestures

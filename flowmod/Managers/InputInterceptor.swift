@@ -257,7 +257,6 @@ class InputInterceptor {
     private var runtimeDisabledMouseKeys: Set<String> = []
     
     struct RuntimeConfig {
-        var mouseEnabled: Bool
         var shouldReverse: Bool
         /// Raw reverseScrollEnabled setting, without the global device-detection
         /// gate. Used when field-87 attribution proves the event came from an
@@ -277,7 +276,6 @@ class InputInterceptor {
         var buttonMappings: [Int64: MouseAction]
         
         static let `default` = RuntimeConfig(
-            mouseEnabled: true,
             shouldReverse: false,
             reverseScrollSetting: false,
             smoothScrolling: .verySmooth,
@@ -727,30 +725,15 @@ class InputInterceptor {
            type == .otherMouseDown || type == .otherMouseUp || type == .otherMouseDragged {
             return event
         }
-        
-        let config = currentRuntimeConfig()
 
         switch type {
         case .scrollWheel:
-            guard config.mouseEnabled else { return event }
             return handleScrollEvent(event)
         case .otherMouseDown:
-            guard config.mouseEnabled else {
-                abandonActiveMouseInteraction(reason: "mouse disabled")
-                return event
-            }
             return handleOtherMouseDown(event)
         case .otherMouseUp:
-            guard config.mouseEnabled else {
-                abandonActiveMouseInteraction(reason: "mouse disabled")
-                return event
-            }
             return handleOtherMouseUp(event, proxy: proxy)
         case .otherMouseDragged:
-            guard config.mouseEnabled else {
-                abandonActiveMouseInteraction(reason: "mouse disabled")
-                return event
-            }
             return handleOtherMouseDragged(event)
         default:
             return event
@@ -2100,13 +2083,6 @@ class InputInterceptor {
         defer { mouseButtonRecordingLock.unlock() }
         return mouseButtonRecordingCount > 0
     }
-    
-    private func currentRuntimeConfig() -> RuntimeConfig {
-        runtimeConfigLock.lock()
-        let config = runtimeConfig
-        runtimeConfigLock.unlock()
-        return config
-    }
 
     /// The config snapshot for a given profile key, falling back to the
     /// default config when the key is nil or has no profile.
@@ -2135,14 +2111,12 @@ class InputInterceptor {
     @MainActor
     private static func makeRuntimeConfig(
         profile: ProfileSettings,
-        mouseEnabled: Bool,
         assumeExternalMouse: Bool,
         externalMouseConnected: Bool,
         dragThreshold: Double
     ) -> RuntimeConfig {
         let reverse = profile.reverseScrollEnabled && (assumeExternalMouse || externalMouseConnected)
         return RuntimeConfig(
-            mouseEnabled: mouseEnabled,
             shouldReverse: reverse,
             reverseScrollSetting: profile.reverseScrollEnabled,
             smoothScrolling: profile.smoothScrolling,
@@ -2187,7 +2161,6 @@ class InputInterceptor {
                 return
             }
 
-            let mouseEnabled = settings.mouseEnabled
             let assumeExternal = settings.assumeExternalMouse
             let disabledMouseKeys = settings.disabledMouseKeys
             let externalConnected = currentDeviceManager()?.connectedDevices.contains {
@@ -2197,7 +2170,6 @@ class InputInterceptor {
 
             let snapshot = Self.makeRuntimeConfig(
                 profile: settings.defaultProfile,
-                mouseEnabled: mouseEnabled,
                 assumeExternalMouse: assumeExternal,
                 externalMouseConnected: externalConnected,
                 dragThreshold: dragThreshold
@@ -2209,7 +2181,6 @@ class InputInterceptor {
                 for (key, profile) in settings.mouseProfiles {
                     profileSnapshots[key] = Self.makeRuntimeConfig(
                         profile: profile,
-                        mouseEnabled: mouseEnabled,
                         assumeExternalMouse: assumeExternal,
                         externalMouseConnected: externalConnected,
                         dragThreshold: dragThreshold
@@ -2224,11 +2195,7 @@ class InputInterceptor {
             runtimeDisabledMouseKeys = disabledMouseKeys
             runtimeConfigLock.unlock()
 
-            // mouseEnabled can flip without going through stop(). Clear any
-            // active continuous gesture so HID drag suppression cannot stay wedged.
-            if !mouseEnabled {
-                abandonActiveMouseInteraction(reason: "mouseEnabled turned off")
-            } else if disabledMiceChanged {
+            if disabledMiceChanged {
                 abandonActiveMouseInteraction(reason: "mouse enable state changed")
             }
         } onChange: { [weak self] in

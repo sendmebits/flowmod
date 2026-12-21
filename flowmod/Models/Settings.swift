@@ -89,12 +89,7 @@ class Settings {
         return "\(components[0]):\(components[1])"
     }
 
-    // MARK: - Master Toggles
-
-    /// Master toggle for mouse interception (scroll, buttons, drag gestures)
-    var mouseEnabled: Bool = true {
-        didSet { if !isLoading { UserDefaults.standard.set(mouseEnabled, forKey: "mouseEnabled") } }
-    }
+    // MARK: - Per-Mouse Enable
 
     /// Mice FlowMod leaves untouched, keyed by `HIDDevice.deviceKey`.
     private(set) var disabledMouseKeys: Set<String> = [] {
@@ -145,13 +140,6 @@ class Settings {
 
     private init() {
         defaultProfile = ProfileSettings()
-
-        // Load master toggles from UserDefaults (default to true if not set)
-        if UserDefaults.standard.object(forKey: "mouseEnabled") == nil {
-            mouseEnabled = true
-        } else {
-            mouseEnabled = UserDefaults.standard.bool(forKey: "mouseEnabled")
-        }
 
         // Load general settings
         if UserDefaults.standard.object(forKey: "launchAtLogin") != nil {
